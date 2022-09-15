@@ -24,7 +24,7 @@ If you can't find the last version, maybe you need to update local pod repo.
 pod repo update
 ```
 
-### Manual installation
+### Manual installation 
 Drag the `Classes` folder into your project.
 
 In the dialog that appears, uncheck "Copy items into destination group's folder" and select "Create groups for any folders".
