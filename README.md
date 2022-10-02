@@ -134,20 +134,6 @@ Usage
    }
 </script>
 ```
-# Global support for free
-WhatsApp:
-[SDBridgeOC Support](https://chat.whatsapp.com/FWWICrblAApDSPEtJKCph1)
-
-Telegram:
-[SDBridgeOC Support](https://t.me/+hG9DweNzpqhhNjU1)
-
-WeChat :
-
-![](Resource/wechat.png)
-
-Email:
-housenkui@gmail.com
-
 # History version update ?
 [v1.0.5](https://github.com/SDBridge/SDBridgeOC)
 
