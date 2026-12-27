@@ -6,123 +6,12 @@
 //
 
 #import "SDJavascriptCode.h"
-#define kSDToString(x)  @#x
+
 @implementation SDJavascriptCode
 + (NSString *)bridge {
-    return kSDToString(;(function(window) {
-       if (window.WebViewJavascriptBridge) {
-           return;
-       }
-       window.WebViewJavascriptBridge = {
-           registerHandler: registerHandler,
-           callHandler: callHandler,
-           handleMessageFromNative: handleMessageFromNative
-       };
-       let messageHandlers = {};
-       let responseCallbacks = {};
-       let uniqueId = 1;
-       function registerHandler(handlerName, handler) {
-           messageHandlers[handlerName] = handler;
-       }
-       function callHandler(handlerName, data, responseCallback) {
-           if (arguments.length === 2 && typeof data == 'function') {
-               responseCallback = data;
-               data = null;
-           }
-           doSend({ handlerName:handlerName, data:data }, responseCallback);
-       }
-       function doSend(message, responseCallback) {
-           if (responseCallback) {
-               const callbackId = 'cb_'+(uniqueId++)+'_'+new Date().getTime();
-               responseCallbacks[callbackId] = responseCallback;
-               message['callbackId'] = callbackId;
-           }
-           window.webkit.messageHandlers.normal.postMessage(JSON.stringify(message));
-       }
-       function handleMessageFromNative(messageJSON) {
-           const message = JSON.parse(messageJSON);
-           let responseCallback;
-           if (message.responseId) {
-               responseCallback = responseCallbacks[message.responseId];
-               if (!responseCallback) {
-                   return;
-               }
-               responseCallback(message.responseData);
-               delete responseCallbacks[message.responseId];
-           } else {
-               if (message.callbackId) {
-                   const callbackResponseId = message.callbackId;
-                   responseCallback = function(responseData) {
-                       doSend({ handlerName:message.handlerName, responseId:callbackResponseId, responseData:responseData });
-                   };
-               }
-               const handler = messageHandlers[message.handlerName];
-               if (!handler) {
-                   console.log("WebViewJavascriptBridge: WARNING: no handler for message from ObjC:", message);
-               } else {
-                   handler(message.data, responseCallback);
-               }
-           }
-       }
-   })(window);
-);
+    return @"\n            ;(function(window) {\n               if (window.WebViewJavascriptBridge) {\n                   return;\n               }\n               window.WebViewJavascriptBridge = {\n                   registerHandler: registerHandler,\n                   callHandler: callHandler,\n                   handleMessageFromNative: handleMessageFromNative\n               };\n               let messageHandlers = {};\n               let responseCallbacks = {};\n               let uniqueId = 1;\n               function registerHandler(handlerName, handler) {\n                   messageHandlers[handlerName] = handler;\n               }\n               function callHandler(handlerName, data, responseCallback) {\n                   if (arguments.length === 2 && typeof data == 'function') {\n                       responseCallback = data;\n                       data = null;\n                   }\n                   doSend({ handlerName:handlerName, data:data }, responseCallback);\n               }\n               function doSend(message, responseCallback) {\n                   if (responseCallback) {\n                       const callbackId = 'cb_'+(uniqueId++)+'_'+new Date().getTime();\n                       responseCallbacks[callbackId] = responseCallback;\n                       message['callbackId'] = callbackId;\n                   }\n                   window.webkit.messageHandlers.normal.postMessage(JSON.stringify(message));\n               }\n               function handleMessageFromNative(messageJSON) {\n                   const message = JSON.parse(messageJSON);\n                   let responseCallback;\n                   if (message.responseId) {\n                       responseCallback = responseCallbacks[message.responseId];\n                       if (!responseCallback) {\n                           return;\n                       }\n                       responseCallback(message.responseData);\n                       delete responseCallbacks[message.responseId];\n                   } else {\n                       if (message.callbackId) {\n                           const callbackResponseId = message.callbackId;\n                           responseCallback = function(responseData) {\n                               doSend({ handlerName:message.handlerName, responseId:callbackResponseId, responseData:responseData });\n                           };\n                       }\n                       const handler = messageHandlers[message.handlerName];\n                       if (!handler) {\n                           console.log(\"WebViewJavascriptBridge: WARNING: no handler for message from ObjC:\", message);\n                       } else {\n                           handler(message.data, responseCallback);\n                       }\n                   }\n               }\n           })(window);\n        ";
 }
-+ (NSString *)hookConsole{
-    return kSDToString(;(function(window) {
-       if(window.hookConsole){
-           console.log("hook Console have already finished.");
-           return ;
-       }
-       let printObject = function (obj) {
-           let output = "";
-           if (typeof obj ==='object'){
-               output+="{";
-               for(let key in obj){
-                   let value = obj[key];
-                   output+= "\""+key+"\""+":"+"\""+value+"\""+",";
-               }
-               output = output.substr(0, output.length - 1);
-               output+="}";
-           }
-           else {
-               output = "" + obj;
-           }
-           return output;
-       };
-       console.log("start hook Console.");
-       window.console.log = (function (oriLogFunc,printObject) {
-           window.hookConsole = 1;
-           return function (str) {
-               for (let i = 0; i < arguments.length; i++) {
-                   const obj = arguments[i];
-                   oriLogFunc.call(window.console, obj);
-                   if (obj === null) {
-                       const nullString = "null";
-                       window.webkit.messageHandlers.console.postMessage(nullString);
-                   }
-                   else  if (typeof(obj) == "undefined") {
-                       const undefinedString = "undefined";
-                       window.webkit.messageHandlers.console.postMessage(undefinedString);
-                   }
-                   else if (obj instanceof Promise){
-                       const promiseString = "This is a javascript Promise.";
-                       window.webkit.messageHandlers.console.postMessage(promiseString);
-                   } else if(obj instanceof Date){
-                       const dateString =  obj.getTime().toString();
-                       window.webkit.messageHandlers.console.postMessage(dateString);
-                   } else if(obj instanceof Array){
-                       let arrayString = '[' + obj.toString() + ']';
-                       window.webkit.messageHandlers.console.postMessage(arrayString);
-                   }
-                   else {
-                       const objs = printObject(obj);
-                       window.webkit.messageHandlers.console.postMessage(objs);
-                   }
-               }
-           }
-       })(window.console.log,printObject);
-       console.log("end hook Console.");
-   })(window);
-);
++ (NSString *)hookConsole {
+    return @"\n           ;(function(window) {\n              if(window.hookConsole){\n                  return ;\n              }\n              // 序列化对象为字符串，处理各种类型和循环引用\n              let serializeObject = function (obj, visited) {\n                  visited = visited || new WeakSet();\n                  \n                  // 基本类型处理\n                  if (obj === null) {\n                      return \"null\";\n                  }\n                  \n                  if (obj === undefined) {\n                      return \"undefined\";\n                  }\n                  \n                  if (typeof obj === 'string') {\n                      return obj;\n                  }\n                  \n                  if (typeof obj === 'number' || typeof obj === 'boolean') {\n                      return String(obj);\n                  }\n                  \n                  // 防止循环引用\n                  if (typeof obj === 'object' && visited.has(obj)) {\n                      return \"[Circular]\";\n                  }\n                  \n                  try {\n                      // 处理特殊对象类型\n                      if (obj instanceof Error) {\n                          return \"[Error: \" + obj.message + (obj.stack ? \"\\n\" + obj.stack : \"\") + \"]\";\n                      }\n                      \n                      if (obj instanceof Promise) {\n                          return \"[Promise]\";\n                      }\n                      \n                      if (obj instanceof Date) {\n                          return \"[Date: \" + obj.toISOString() + \"]\";\n                      }\n                      \n                      if (obj instanceof RegExp) {\n                          return \"[RegExp: \" + obj.toString() + \"]\";\n                      }\n                      \n                      if (typeof obj === 'function') {\n                          return \"[Function: \" + (obj.name || 'anonymous') + \"]\";\n                      }\n                      \n                      if (obj instanceof Array) {\n                          if (typeof obj.length !== 'number' || obj.length === 0) {\n                              return \"[]\";\n                          }\n                          visited.add(obj);\n                          let items = [];\n                          for (let i = 0; i < Math.min(obj.length, 100); i++) {\n                              try {\n                                  items.push(serializeObject(obj[i], visited));\n                              } catch (e) {\n                                  items.push(\"[Error serializing array item]\");\n                              }\n                          }\n                          if (obj.length > 100) {\n                              items.push(\"... and \" + (obj.length - 100) + \" more items\");\n                          }\n                          visited.delete(obj);\n                          return \"[\" + items.join(\", \") + \"]\";\n                      }\n                      \n                      // 处理Set和Map（ES6+）\n                      if (obj instanceof Set) {\n                          let items = [];\n                          let count = 0;\n                          for (let item of obj) {\n                              if (count++ >= 100) break;\n                              items.push(serializeObject(item, visited));\n                          }\n                          if (obj.size > 100) {\n                              items.push(\"... and \" + (obj.size - 100) + \" more items\");\n                          }\n                          return \"[Set: \" + items.join(\", \") + \"]\";\n                      }\n                      \n                      if (obj instanceof Map) {\n                          let items = [];\n                          let count = 0;\n                          for (let [key, value] of obj) {\n                              if (count++ >= 100) break;\n                              items.push(serializeObject(key, visited) + \" => \" + serializeObject(value, visited));\n                          }\n                          if (obj.size > 100) {\n                              items.push(\"... and \" + (obj.size - 100) + \" more entries\");\n                          }\n                          return \"[Map: \" + items.join(\", \") + \"]\";\n                      }\n                      \n                      // 处理DOM元素\n                      if (obj && obj.nodeType !== undefined) {\n                          return \"[DOMElement: \" + (obj.tagName || 'Unknown') + \"]\";\n                      }\n                      \n                      // 普通对象处理\n                      if (typeof obj === 'object') {\n                          visited.add(obj);\n                          let pairs = [];\n                          let keyCount = 0;\n                          \n                          // 使用JSON.stringify作为主要方法，更可靠\n                          // JSON.stringify会自动检测循环引用并抛出错误\n                          try {\n                              let jsonStr = JSON.stringify(obj, function(key, value) {\n                                  // 转换特殊类型为字符串表示\n                                  if (typeof value === 'function') {\n                                      return \"[Function: \" + (value.name || 'anonymous') + \"]\";\n                                  }\n                                  if (value instanceof RegExp) {\n                                      return value.toString();\n                                  }\n                                  if (value instanceof Date) {\n                                      return value.toISOString();\n                                  }\n                                  if (value instanceof Error) {\n                                      return value.toString();\n                                  }\n                                  // JSON.stringify会自动处理其他循环引用情况\n                                  return value;\n                              });\n                              \n                              if (jsonStr && jsonStr.length < 10000) {\n                                  visited.delete(obj);\n                                  return jsonStr;\n                              }\n                          } catch (e) {\n                              // JSON.stringify失败（通常是循环引用或其他序列化错误），使用fallback方法\n                              // 继续执行下面的手动序列化代码\n                          }\n                          \n                          // Fallback: 手动序列化\n                          for (let key in obj) {\n                              if (keyCount++ >= 100) {\n                                  pairs.push(\"... and more keys\");\n                                  break;\n                              }\n                              try {\n                                  if (obj.hasOwnProperty(key)) {\n                                      let value = obj[key];\n                                      let keyStr = String(key);\n                                      let valueStr = serializeObject(value, visited);\n                                      pairs.push('\"' + keyStr.replace(/\"/g, '\\\\\"') + '\": ' + valueStr);\n                                  }\n                              } catch (e) {\n                                  pairs.push('\"' + key + '\": [Error serializing value]');\n                              }\n                          }\n                          \n                          visited.delete(obj);\n                          return \"{\" + pairs.join(\", \") + \"}\";\n                      }\n                      \n                      // 其他类型，尝试toString\n                      return String(obj);\n                      \n                  } catch (e) {\n                      return \"[Error serializing object: \" + e.message + \"]\";\n                  }\n              };\n              \n              // 保存原始的 console 方法\n              const consoleLevels = [\"log\", \"info\", \"warn\", \"error\"];\n              const originalConsole = {};\n              for (let i = 0; i < consoleLevels.length; i++) {\n                  const level = consoleLevels[i];\n                  if (typeof window.console[level] === \"function\") {\n                      originalConsole[level] = window.console[level].bind(window.console);\n                  }\n              }\n              const originalConsoleLog = originalConsole.log || window.console.log.bind(window.console);\n              \n              // 发送消息到原生代码的辅助函数\n              let sendToNative = function (level, message) {\n                  try {\n                      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.console) {\n                          window.webkit.messageHandlers.console.postMessage({\n                              level: level,\n                              message: message\n                          });\n                      }\n                  } catch (e) {\n                      // 如果发送失败，静默处理，避免影响原有console功能\n                      originalConsoleLog(\"[Bridge Error]: Failed to send message to native: \" + e.message);\n                  }\n              };\n              \n              // 重写 console.log / info / warn / error\n              let hookConsoleMethod = function (level) {\n                  const originalMethod = originalConsole[level];\n                  if (!originalMethod) {\n                      return;\n                  }\n                  window.console[level] = function() {\n                      // 先调用原始方法，确保原有功能不受影响\n                      originalMethod.apply(window.console, arguments);\n                      \n                      // 一次调用的所有参数拼成一条消息，再发给原生\n                      const parts = [];\n                      for (let i = 0; i < arguments.length; i++) {\n                          try {\n                              parts.push(serializeObject(arguments[i]));\n                          } catch (e) {\n                              parts.push(\"[Error serializing console.\" + level + \" argument: \" + e.message + \"]\");\n                          }\n                      }\n                      let serialized = parts.join(\" \");\n                      \n                      // 限制消息长度，避免过长消息导致问题\n                      if (serialized.length > 50000) {\n                          serialized = serialized.substring(0, 50000) + \"... [truncated]\";\n                      }\n                      \n                      sendToNative(level, serialized);\n                  };\n              };\n              \n              for (let i = 0; i < consoleLevels.length; i++) {\n                  hookConsoleMethod(consoleLevels[i]);\n              }\n              \n              // 标记已经hook\n              window.hookConsole = 1;\n          })(window);\n        ";
 }
 @end

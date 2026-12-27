@@ -10,19 +10,22 @@
 
 NS_ASSUME_NONNULL_BEGIN
 @protocol WebViewJavascriptBridgeBaseDelegate <NSObject>
-- (NSString*) _evaluateJavascript:(NSString*)javascriptCommand;
+- (void)evaluateJavascript:(NSString *)javascriptCommand
+         completionHandler:(void (^ _Nullable)(id _Nullable result, NSError * _Nullable error))completionHandler;
 @end
 typedef NSDictionary WVJBMessage;
-typedef void (^WVJBResponseCallback)(id responseData);
-typedef void (^WVJBHandler)(id data, WVJBResponseCallback responseCallback);
+typedef void (^WVJBResponseCallback)(id _Nullable responseData);
+typedef void (^WVJBHandler)(id _Nullable data, WVJBResponseCallback _Nullable responseCallback);
 
 @interface WebViewJavascriptBridgeBase : NSObject
 @property (weak, nonatomic) id <WebViewJavascriptBridgeBaseDelegate> delegate;
-@property (strong, nonatomic) NSMutableDictionary* responseCallbacks;
-@property (strong, nonatomic) NSMutableDictionary* messageHandlers;
-@property (strong, nonatomic) WVJBHandler messageHandler;
+@property (strong, nonatomic) NSMutableDictionary *responseCallbacks;
+@property (strong, nonatomic) NSMutableDictionary *messageHandlers;
 
-- (void)sendData:(id)data responseCallback:(WVJBResponseCallback)responseCallback handlerName:(NSString*)handlerName;
+- (void)reset;
+- (void)registerHandler:(NSString *)handlerName handler:(WVJBHandler)handler;
+- (nullable WVJBHandler)removeHandler:(NSString *)handlerName;
+- (void)sendData:(id)data responseCallback:(WVJBResponseCallback)responseCallback handlerName:(NSString *)handlerName;
 - (void)flushMessageQueue:(NSString *)messageQueueString;
 @end
 

@@ -7,12 +7,12 @@
 
 #import "WebViewController.h"
 #import "WebViewJavascriptBridge.h"
+
 @interface WebViewController () <WKNavigationDelegate>
 @property (nonatomic, strong) WKWebView *webView;
 @property (nonatomic, strong) WebViewJavascriptBridge *bridge;
 @property (nonatomic, strong) UIButton *callSyncBtn;
 @property (nonatomic, strong) UIButton *callAsyncBtn;
-
 @end
 
 @implementation WebViewController
@@ -21,58 +21,67 @@
     [super viewDidLoad];
     [self setupView];
     [self setupNav];
-    // Do any additional setup after loading the view.
 }
 
 - (void)setupView {
     self.view.backgroundColor = [UIColor whiteColor];
-    NSLog(@"WebViewController enter");
-    WKWebViewConfiguration * webViewConfiguration = [[WKWebViewConfiguration alloc] init];
-    // Allow cross domain
-    [webViewConfiguration setValue:@YES forKey:@"allowUniversalAccessFromFileURLs"];
+    WKWebViewConfiguration *webViewConfiguration = [[WKWebViewConfiguration alloc] init];
     CGRect frame = CGRectMake(0, 100, CGRectGetWidth(self.view.bounds), CGRectGetHeight(self.view.bounds) - 100);
     self.webView = [[WKWebView alloc] initWithFrame:frame configuration:webViewConfiguration];
-    [self.view addSubview:self.webView];
     self.webView.navigationDelegate = self;
-    self.bridge = [WebViewJavascriptBridge bridgeForWebView:self.webView] ;
-    self.bridge.consolePipeBlock = ^(id  _Nonnull water) {
-        NSLog(@"Next line is javascript console.log------>>>>");
-        NSLog(@"%@",water);
+    [self.view addSubview:self.webView];
+
+#if DEBUG
+    BOOL hookConsole = YES;
+#else
+    BOOL hookConsole = NO;
+#endif
+    self.bridge = [WebViewJavascriptBridge bridgeForWebView:self.webView isHookConsole:hookConsole];
+    self.bridge.consolePipeBlock = ^(NSString *level, NSString *message) {
+        NSLog(@"[%@] %@", level, message);
     };
-    [self.bridge registerHandler:@"DeviceLoadJavascriptSuccess" handler:^(id  _Nonnull data, WVJBResponseCallback  _Nonnull responseCallback) {
-        NSDictionary *response = @{@"result": @"iOS"};
-        responseCallback(response);
+    [self.bridge registerHandler:@"DeviceLoadJavascriptSuccess" handler:^(id data, WVJBResponseCallback responseCallback) {
+        if (responseCallback) {
+            responseCallback(@{@"result": @"iOS"});
+        }
     }];
-    // index.html use SDBridge.js. This js file was create by webpack.
-//  NSString *htmlPath = [[NSBundle mainBundle] pathForResource:@"index" ofType:@"html"];
-    
-    NSString *htmlPath = [[NSBundle mainBundle] pathForResource:@"Demo" ofType:@"html"];
-    NSURL *filePath = [NSURL fileURLWithPath:htmlPath];
-    // Loading html in local ，This way maybe meet cross domain. So You should not forget to set
-    // [webViewConfiguration setValue:@YES forKey:@"allowUniversalAccessFromFileURLs"];
-    // If you loading remote web server,That can be ignored.
-    [self.webView loadFileURL:filePath allowingReadAccessToURL:filePath];
+
+    NSURL *fileURL = [[NSBundle mainBundle] URLForResource:@"Demo" withExtension:@"html"];
+    if (!fileURL) {
+        NSLog(@"Demo.html not found");
+        return;
+    }
+    [self.webView loadFileURL:fileURL allowingReadAccessToURL:[fileURL URLByDeletingLastPathComponent]];
     [self.view addSubview:self.callSyncBtn];
     [self.view addSubview:self.callAsyncBtn];
-
 }
 
 - (void)setupNav {
     self.title = @"WebViewController";
 }
+
 - (void)callSyncFunction {
     NSDictionary *data = @{@"iOSKey00": @"iOSValue00"};
-    [self.bridge callHandler:@"GetToken" data: data responseCallback:^(id  _Nonnull responseData) {
-        NSLog(@"%@",responseData);
-
+    __weak typeof(self) weakSelf = self;
+    [self.bridge callHandler:@"GetToken" data:data responseCallback:^(id responseData) {
+        [weakSelf printJSResponse:responseData];
     }];
 }
 
 - (void)callAsyncFunction {
     NSDictionary *data = @{@"iOSKey01": @"iOSValue01"};
-    [self.bridge callHandler:@"AsyncCall" data: data responseCallback:^(id  _Nonnull responseData) {
-        NSLog(@"%@",responseData);
+    __weak typeof(self) weakSelf = self;
+    [self.bridge callHandler:@"AsyncCall" data:data responseCallback:^(id responseData) {
+        [weakSelf printJSResponse:responseData];
     }];
+}
+
+- (void)printJSResponse:(id)responseData {
+    if (!responseData) {
+        NSLog(@"JS response is nil");
+        return;
+    }
+    NSLog(@"%@", responseData);
 }
 
 - (UIButton *)callSyncBtn {
@@ -87,6 +96,7 @@
     }
     return _callSyncBtn;
 }
+
 - (UIButton *)callAsyncBtn {
     if (!_callAsyncBtn) {
         _callAsyncBtn = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -99,12 +109,17 @@
     }
     return _callAsyncBtn;
 }
-- (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(null_unspecified WKNavigation *)navigation {
-    NSLog(@"%@",NSStringFromSelector(_cmd));
+
+- (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation {
+    NSLog(@"%@", NSStringFromSelector(_cmd));
 }
 
-- (void)webView:(WKWebView *)webView didFinishNavigation:(null_unspecified WKNavigation *)navigation {
-    NSLog(@"%@",NSStringFromSelector(_cmd));
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    NSLog(@"%@", NSStringFromSelector(_cmd));
+}
+
+- (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    NSLog(@"didFail----> %@", error);
 }
 
 - (void)dealloc {

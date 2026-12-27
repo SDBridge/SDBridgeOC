@@ -1,7 +1,7 @@
 ![](Resource/SDBridgeOC.png)
 ![language](https://img.shields.io/badge/Language-ObjectiveC-green)
 ![language](https://img.shields.io/badge/support-Javascript/Async/Await-green)
-[![Support](https://img.shields.io/badge/support-iOS%209%2B%20-FB7DEC.svg?style=flat)](https://www.apple.com/nl/ios/)&nbsp;
+[![Support](https://img.shields.io/badge/support-iOS%2015%2B%20-FB7DEC.svg?style=flat)](https://www.apple.com/nl/ios/)&nbsp;
 [![CocoaPods](https://img.shields.io/badge/pod-v1.0.5-green)](http://cocoapods.org/pods/SDBridgeOC)
 
 [SDBridgeSwift](https://github.com/SDBridge/SDBridgeSwift) is [here](https://github.com/SDBridge/SDBridgeSwift).
@@ -49,24 +49,24 @@ Usage
     [webViewConfiguration setValue:@YES forKey:@"allowUniversalAccessFromFileURLs"];
     CGRect frame = CGRectMake(0, 100, CGRectGetWidth(self.view.bounds), CGRectGetHeight(self.view.bounds) - 100);
     self.webView = [[WKWebView alloc] initWithFrame:frame configuration:webViewConfiguration];
-    self.bridge = [WebViewJavascriptBridge bridgeForWebView:self.webView] ;
+#if DEBUG
+    BOOL hookConsole = YES;
+#else
+    BOOL hookConsole = NO;
+#endif
+    self.bridge = [WebViewJavascriptBridge bridgeForWebView:self.webView isHookConsole:hookConsole];
     
-    // This can get javascript console.log
-    self.bridge.consolePipeBlock = ^(id  _Nonnull water) {
-        NSLog(@"Next line is javascript console.log------>>>>");
-        NSLog(@"%@",water);
+    // This can get javascript console.log / info / warn / error
+    self.bridge.consolePipeBlock = ^(NSString *level, NSString *message) {
+        NSLog(@"[%@] %@", level, message);
     };
     // This register for javascript call
     [self.bridge registerHandler:@"DeviceLoadJavascriptSuccess" handler:^(id  _Nonnull data, WVJBResponseCallback  _Nonnull responseCallback) {
         NSDictionary *response = @{@"result": @"iOS"};
         responseCallback(response);
     }];
-    NSString *htmlPath = [[NSBundle mainBundle] pathForResource:@"Demo" ofType:@"html"];
-    NSURL *filePath = [NSURL fileURLWithPath:htmlPath];
-    // Loading html in local ，This way maybe meet cross domain. So You should not forget to set
-    // [webViewConfiguration setValue:@YES forKey:@"allowUniversalAccessFromFileURLs"];
-    // If you loading remote web server,That can be ignored.
-    [self.webView loadFileURL:filePath allowingReadAccessToURL:filePath];
+    NSURL *fileURL = [[NSBundle mainBundle] URLForResource:@"Demo" withExtension:@"html"];
+    [self.webView loadFileURL:fileURL allowingReadAccessToURL:[fileURL URLByDeletingLastPathComponent]];
 }
 ```
 
