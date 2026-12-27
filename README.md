@@ -2,7 +2,6 @@
 ![language](https://img.shields.io/badge/Language-ObjectiveC-green)
 ![language](https://img.shields.io/badge/support-Javascript/Async/Await-green)
 [![Support](https://img.shields.io/badge/support-iOS%2015%2B%20-FB7DEC.svg?style=flat)](https://www.apple.com/nl/ios/)&nbsp;
-[![CocoaPods](https://img.shields.io/badge/pod-v1.0.5-green)](http://cocoapods.org/pods/SDBridgeOC)
 
 [SDBridgeSwift](https://github.com/SDBridge/SDBridgeSwift) is [here](https://github.com/SDBridge/SDBridgeSwift).
 
@@ -13,127 +12,122 @@ If your h5 partner confused about how to deal with iOS and Android.
 
 [YouTube video is here](https://www.youtube.com/channel/UCejg0KqpAvoEem4v5y1QbpA/videos).
 
-### Installation with CocoaPods
-Add this to your [podfile](https://guides.cocoapods.org/using/getting-started.html) and run `pod install` to install:
-
-```ruby
-pod 'SDBridgeOC', '~> 1.0.5'
-```
-If you can't find the last version, maybe you need to update local pod repo.
-```ruby
-pod repo update
-```
-
-### Manual installation 
-Drag the `Classes` folder into your project.
+### Manual installation
+Drag the `SDBridgeOC` folder into your project.
 
 In the dialog that appears, uncheck "Copy items into destination group's folder" and select "Create groups for any folders".
 
-Usage
------
-1) Import the header file and declare an ivar property:
+## Usage
+
+Keep a strong reference to the bridge, and create it **before** loading the page.
 
 ```objc
+#import <WebKit/WebKit.h>
 #import "WebViewJavascriptBridge.h"
-```
-```objc
-@property (nonatomic, strong) WKWebView *webView;
-@property (nonatomic, strong) WebViewJavascriptBridge* bridge;
-```
 
-```objc
-- (void)setupView {
-    self.view.backgroundColor = [UIColor whiteColor];
-    WKWebViewConfiguration * webViewConfiguration = [[WKWebViewConfiguration alloc] init];
-    // Allow cross domain
-    [webViewConfiguration setValue:@YES forKey:@"allowUniversalAccessFromFileURLs"];
-    CGRect frame = CGRectMake(0, 100, CGRectGetWidth(self.view.bounds), CGRectGetHeight(self.view.bounds) - 100);
-    self.webView = [[WKWebView alloc] initWithFrame:frame configuration:webViewConfiguration];
+@interface WebViewController ()
+@property (nonatomic, strong) WKWebView *webView;
+@property (nonatomic, strong) WebViewJavascriptBridge *bridge;
+@end
+
+@implementation WebViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    [self setupBridge];
+    [self loadDemoPage];
+}
+
+- (void)setupBridge {
+    self.webView = [[WKWebView alloc] initWithFrame:self.view.bounds
+                                      configuration:[[WKWebViewConfiguration alloc] init]];
+    [self.view addSubview:self.webView];
+
 #if DEBUG
     BOOL hookConsole = YES;
 #else
     BOOL hookConsole = NO;
 #endif
     self.bridge = [WebViewJavascriptBridge bridgeForWebView:self.webView isHookConsole:hookConsole];
-    
-    // This can get javascript console.log / info / warn / error
+
+    // Native receives JS console.log / info / warn / error.
+    // `level` is "log", "info", "warn" or "error".
     self.bridge.consolePipeBlock = ^(NSString *level, NSString *message) {
         NSLog(@"[%@] %@", level, message);
     };
-    // This register for javascript call
-    [self.bridge registerHandler:@"DeviceLoadJavascriptSuccess" handler:^(id  _Nonnull data, WVJBResponseCallback  _Nonnull responseCallback) {
-        NSDictionary *response = @{@"result": @"iOS"};
-        responseCallback(response);
+
+    // JS calls this handler through bridge.callHandler(...)
+    [self.bridge registerHandler:@"DeviceLoadJavascriptSuccess" handler:^(id data, WVJBResponseCallback responseCallback) {
+        if (responseCallback) {
+            responseCallback(@{@"result": @"iOS"});
+        }
     }];
+}
+
+- (void)loadDemoPage {
     NSURL *fileURL = [[NSBundle mainBundle] URLForResource:@"Demo" withExtension:@"html"];
+    if (!fileURL) {
+        return;
+    }
     [self.webView loadFileURL:fileURL allowingReadAccessToURL:[fileURL URLByDeletingLastPathComponent]];
 }
+
+@end
 ```
 
-2)  In ObjC, and call a Javascript sync function:
+### Native calls JavaScript
+
+`callHandler:data:responseCallback:` works for both sync and async JS handlers. The callback is invoked when JS calls `responseCallback`.
 
 ```objc
- - (void)callSyncFunction {
-    NSDictionary *data = @{@"iOSKey": @"iOSValue"};
-    [self.bridge callHandler:@"GetToken" data: data responseCallback:^(id  _Nonnull responseData) {
-        NSLog(@"%@",responseData);
+[self.bridge callHandler:@"GetToken" data:@{@"iOSKey": @"iOSValue"} responseCallback:^(id responseData) {
+    if (!responseData) {
+        NSLog(@"JS response is nil");
+        return;
+    }
+    NSLog(@"%@", responseData);
+}];
 
-    }];
+[self.bridge callHandler:@"AsyncCall" data:@{@"iOSKey": @"iOSValue"} responseCallback:^(id responseData) {
+    NSLog(@"%@", responseData ?: @"JS response is nil");
+}];
 ```
 
-3) In ObjC, and call a Javascript Async function:
-```objc
- - (void)callAsyncFunction {
-    NSDictionary *data = @{@"iOSKey": @"iOSValue"};
-    [self.bridge callHandler:@"AsyncCall" data: data responseCallback:^(id  _Nonnull responseData) {
-        NSLog(@"%@",responseData);
-    }];
-}
-```
-4) In javascript file or typescript and html file like :
+### JavaScript
+
+The bridge script is injected automatically. Use `window.WebViewJavascriptBridge` after the page starts.
 
 ```javascript
-<script>
-    console.log("1111111111111");
-    const bridge = window.WebViewJavascriptBridge;
-    // JS tries to call the native method to judge whether it has been loaded successfully and let itself know whether its user is in android app or IOS app
-    bridge.callHandler('DeviceLoadJavascriptSuccess', {key: 'JSValue'}, function(response) {
-        let result = response.result
-        if (result === "iOS") {
-            console.log("Javascript was loaded by IOS and successfully loaded.");
-            window.iOSLoadJSSuccess = true;
-            } else if (result === "Android") {
-            console.log("Javascript was loaded by Android and successfully loaded.");
-            window.AndroidLoadJSSuccess = true;
-       }
-   });
-    // JS register method is called by native
-    bridge.registerHandler('GetToken', function(data, responseCallback) {
-        console.log(data);
-        let result = {token: "I am javascript's token"}
-        //JS gets the data and returns it to the native
-        responseCallback(result)
-    });
-    
-    bridge.registerHandler('AsyncCall', function(data, responseCallback) {
-        console.log(data);
-        //Call await function must with  (async () => {})();
-        (async () => {
-            const callback = await generatorLogNumber(1);
-            let result = {token: callback};
-            responseCallback(result);
-        })();
-    });
+const bridge = window.WebViewJavascriptBridge;
 
-    function generatorLogNumber(n){
-        return new Promise(res => {
-        setTimeout(() => {
-            res("Javascript async/await callback Ok");
-              }, 1000);
-        });
-   }
-</script>
+bridge.callHandler("DeviceLoadJavascriptSuccess", { key: "JSValue" }, function (response) {
+    if (response.result === "iOS") {
+        console.log("Javascript was loaded by iOS.");
+    }
+});
+
+bridge.registerHandler("GetToken", function (data, responseCallback) {
+    console.log(data);
+    responseCallback({ token: "I am javascript's token" });
+});
+
+bridge.registerHandler("AsyncCall", function (data, responseCallback) {
+    console.log(data);
+    (async () => {
+        const result = await Promise.resolve("Javascript async/await callback Ok");
+        responseCallback({ token: result });
+    })();
+});
 ```
+
+### Notes
+
+- `isHookConsole` defaults to `YES`. Set it to `NO` if you do not need JS logs on native.
+- `injectionTime` defaults to `WKUserScriptInjectionTimeAtDocumentStart`.
+- Create the bridge before `loadRequest:` / `loadFileURL:allowingReadAccessToURL:`, otherwise the injected scripts will miss the current page.
+- For local HTML, prefer `loadFileURL:allowingReadAccessToURL:` and grant access to the parent directory.
+- Call `[bridge reset]` when you need to clear registered handlers and pending callbacks, for example before loading a new page that should start clean.
+
 # History version update ?
 [v1.0.5](https://github.com/SDBridge/SDBridgeOC)
 
